@@ -12,8 +12,8 @@
   </property>
   <property name="sizePolicy">
    <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-    <horstretch>0</horstretch>
-    <verstretch>0</verstretch>
+    <horstretch>1</horstretch>
+    <verstretch>1</verstretch>
    </sizepolicy>
   </property>
   <property name="minimumSize">
@@ -28,7 +28,7 @@
   <property name="toolTipDuration">
    <number>1</number>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout" stretch="0,1,0">
+  <layout class="QVBoxLayout" name="verticalLayout" stretch="0,1,0,0">
    <property name="spacing">
     <number>5</number>
    </property>
@@ -119,7 +119,7 @@
      <property name="maximumSize">
       <size>
        <width>16777215</width>
-       <height>214</height>
+       <height>5000</height>
       </size>
      </property>
     </widget>
@@ -148,10 +148,13 @@
       <property name="rightMargin">
        <number>1</number>
       </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
       <item>
        <widget class="QLabel" name="lblZoomPercent">
         <property name="text">
-         <string>100%</string>
+         <string>x0</string>
         </property>
        </widget>
       </item>
@@ -169,6 +172,21 @@
         </property>
        </widget>
       </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="rotateContainer" native="true">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
+       <horstretch>1</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <layout class="QHBoxLayout" name="rotateContainerLayout" stretch="">
+      <property name="topMargin">
+       <number>0</number>
+      </property>
      </layout>
     </widget>
    </item>

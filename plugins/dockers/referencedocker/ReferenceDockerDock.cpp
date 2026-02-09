@@ -3,6 +3,7 @@
 #include "KisViewManager.h"
 #include "KoIcon.h"
 #include "kis_canvas_resource_provider.h"
+#include <KisAngleSelector.h>
 #include <kis_canvas2.h>
 #include <qgraphicsitem.h>
 
@@ -13,11 +14,9 @@ ReferenceDockerDock::ReferenceDockerDock()
     QWidget *mainWidget = new QWidget(this);
     m_ui->setupUi(mainWidget);
 
-    m_ui->controlContainer->hide();
-    m_ui->zoomContainer->hide();
-
     mainWidget->setContentsMargins(0,10,0,10);
 
+    // Check QtDoc for better syntax
     m_ui->btnNext->setIcon(koIcon("arrow-right"));
     connect(m_ui->btnNext, &QToolButton::clicked, this, [this]() {
         this->changeCurrentImage(m_index+1);
@@ -43,25 +42,15 @@ ReferenceDockerDock::ReferenceDockerDock()
     connect(m_ui->referenceView, &ReferenceViewWidget::scaleChanged, this, &ReferenceDockerDock::slotViewScaleChanged);
     connect(m_ui->referenceView, &ReferenceViewWidget::colorSampled, this, &ReferenceDockerDock::slotColorSampled);
 
+    KisAngleSelector *angleSelector = new KisAngleSelector(this);
+    // angleSelector->setFlipOptionsMode(KisAngleSelector::FlipOptionsMode_NoFlipOptions);
+    m_ui->rotateContainerLayout->addWidget(angleSelector, 1);
+    connect(angleSelector, &KisAngleSelector::angleChanged, m_ui->referenceView, &ReferenceViewWidget::setAngle);
+
     setWidget(mainWidget);
 
+    hideControll();
     setEnabled(true);
-}
-
-void ReferenceDockerDock::referenceImageChanged() {
-    if (!m_document) return;
-    // dbgUI<<"Reference image changed";
-    KisReferenceImagesLayerSP layer = m_document->referenceImagesLayer();
-
-    // Clear if no ref image or ref layer removed
-    if (!layer || layer->referenceImages().size() == 0) {
-        m_ui->referenceView->clearView();
-        m_index = 0;
-        return;
-    }
-
-    // Otherwise check if current index still valid and reload
-    changeCurrentImage(m_index);
 }
 
 void ReferenceDockerDock::slotZoomSliderChanged(int value) {
@@ -85,6 +74,22 @@ void ReferenceDockerDock::slotColorSampled(const QColor &color) {
     m_vm->canvasResourceProvider()->setFGColor(koColor);
 
     // m_ui->btnSample->setChecked(false);
+}
+
+void ReferenceDockerDock::referenceImageChanged() {
+    if (!m_document) return;
+    // dbgUI<<"Reference image changed";
+    KisReferenceImagesLayerSP layer = m_document->referenceImagesLayer();
+
+           // Clear if no ref image or ref layer removed
+    if (!layer || layer->referenceImages().size() == 0) {
+        m_ui->referenceView->clearView();
+        m_index = 0;
+        return;
+    }
+
+           // Otherwise check if current index still valid and reload
+    changeCurrentImage(m_index);
 }
 
 void ReferenceDockerDock::changeCurrentImage(int index) {
@@ -147,19 +152,29 @@ void ReferenceDockerDock::slotViewChanged() {
     }
 }
 
+void ReferenceDockerDock::hideControll() {
+    m_ui->controlContainer->hide();
+    m_ui->zoomContainer->hide();
+    m_ui->rotateContainer->hide();
+}
+
+void ReferenceDockerDock::showControll() {
+    m_ui->controlContainer->show();
+    m_ui->zoomContainer->show();
+    m_ui->rotateContainer->show();
+}
+
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
 void ReferenceDockerDock::enterEvent(QEnterEvent *event) {
 #else
 void ReferenceDockerDock::enterEvent(QEvent *event) {
 #endif
-    m_ui->controlContainer->show();
-    m_ui->zoomContainer->show();
+    showControll();
 }
 
 void ReferenceDockerDock::leaveEvent(QEvent *event) {
-    m_ui->controlContainer->hide();
-    m_ui->zoomContainer->hide();
+    hideControll();
 }
 
-// TODO: Won't show opacity/saturation change in reference tool option
+// TODO: Won't show opacity/saturation change from reference tool option
 void ReferenceDockerDock::setCanvas(KoCanvasBase *canvas) {}
