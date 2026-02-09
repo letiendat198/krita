@@ -48,3 +48,5 @@ _build
 _install
 _staging
 _packaging
+
+krita-deps-management

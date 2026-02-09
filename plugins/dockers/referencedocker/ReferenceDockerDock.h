@@ -21,6 +21,9 @@ public:
     void setViewManager(KisViewManager *viewManager) override;
     void setCanvas(KoCanvasBase *canvas) override;
     void unsetCanvas() override {}
+
+    void hideControll();
+    void showControll();
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
     void enterEvent(QEnterEvent *event) override;
 #else
@@ -35,8 +38,8 @@ public Q_SLOTS:
     void slotViewChanged();
     void slotColorSampled(const QColor &color);
 private:
-    QPointer<KisViewManager> m_vm = nullptr;
-    QPointer<KisDocument> m_document = nullptr;
+    QPointer<KisViewManager> m_vm;
+    QPointer<KisDocument> m_document;
     QScopedPointer<Ui_WdgReferenceDocker> m_ui {nullptr};
     int m_index = 0;
 };

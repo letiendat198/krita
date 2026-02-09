@@ -32,10 +32,12 @@ void ReferenceViewWidget::setReferenceImage(KisReferenceImage *image) {
 void ReferenceViewWidget::resetView() {
     if (m_item) {
         m_item->setPos(0, 0);
-        this->fitInView(m_item, Qt::KeepAspectRatio);
-        this->centerOn(m_item);
+        setAngle(0);
 
-        m_baseFactor = this->transform().m11();
+        this->fitInView(m_item, Qt::KeepAspectRatio);
+        m_baseScale = this->transform().m11();
+
+        this->centerOn(m_item);
 
         Q_EMIT scaleChanged(1);
     }
@@ -47,11 +49,24 @@ void ReferenceViewWidget::clearView() {
     m_image = nullptr;
 }
 
+
 void ReferenceViewWidget::setScale(qreal value) {
-    qreal trueFactor = m_baseFactor * value;
-    // Won't work if we have rotate
-    this->setTransform(QTransform().scale(trueFactor, trueFactor), false);
-    Q_EMIT scaleChanged(trueFactor);
+    qreal targetScale = m_baseScale * value;
+    qreal currentScale = this->transform().m11();
+    qreal delta = targetScale / currentScale;
+
+    this->scale(delta, delta);
+
+    Q_EMIT scaleChanged(targetScale);
+}
+
+void ReferenceViewWidget::setAngle(qreal angle) {
+    qreal delta = angle - currentAngle;
+
+    this->rotate(delta);
+
+    currentAngle = angle;
+    Q_EMIT angleChanged(angle);
 }
 
 void ReferenceViewWidget::setColorSampleMode(bool value) {
