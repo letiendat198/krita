@@ -34,9 +34,10 @@ ReferenceDockerDock::ReferenceDockerDock()
     m_ui->btnSample->setCheckable(true);
     connect(m_ui->btnSample, &QToolButton::toggled, m_ui->referenceView, &ReferenceViewWidget::setColorSampleMode);
 
-    m_ui->sliderZoom->setMinimum(100);
-    m_ui->sliderZoom->setMaximum(1000);
-    m_ui->sliderZoom->setSingleStep(20);
+    // TODO: Consider changing min/max scale based on item size
+    m_ui->sliderZoom->setMinimum(m_ui->referenceView->MIN_SCALE * 100);
+    m_ui->sliderZoom->setMaximum(m_ui->referenceView->MAX_SCALE * 100);
+    m_ui->sliderZoom->setSingleStep(10);
     connect(m_ui->sliderZoom, &QSlider::valueChanged, this, &ReferenceDockerDock::slotZoomSliderChanged);
 
     connect(m_ui->referenceView, &ReferenceViewWidget::scaleChanged, this, &ReferenceDockerDock::slotViewScaleChanged);
@@ -81,14 +82,13 @@ void ReferenceDockerDock::referenceImageChanged() {
     // dbgUI<<"Reference image changed";
     KisReferenceImagesLayerSP layer = m_document->referenceImagesLayer();
 
-           // Clear if no ref image or ref layer removed
+    // Clear if no ref image or ref layer removed
     if (!layer || layer->referenceImages().size() == 0) {
         m_ui->referenceView->clearView();
         m_index = 0;
         return;
     }
 
-           // Otherwise check if current index still valid and reload
     changeCurrentImage(m_index);
 }
 

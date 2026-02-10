@@ -178,14 +178,23 @@
    <item>
     <widget class="QWidget" name="rotateContainer" native="true">
      <property name="sizePolicy">
-      <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
+      <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
        <horstretch>1</horstretch>
        <verstretch>0</verstretch>
       </sizepolicy>
      </property>
-     <layout class="QHBoxLayout" name="rotateContainerLayout" stretch="">
+     <layout class="QHBoxLayout" name="rotateContainerLayout">
+      <property name="leftMargin">
+       <number>1</number>
+      </property>
       <property name="topMargin">
-       <number>0</number>
+       <number>1</number>
+      </property>
+      <property name="rightMargin">
+       <number>1</number>
+      </property>
+      <property name="bottomMargin">
+       <number>1</number>
       </property>
      </layout>
     </widget>
