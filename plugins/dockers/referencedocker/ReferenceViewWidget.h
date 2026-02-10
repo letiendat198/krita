@@ -2,6 +2,7 @@
 #define REFERENCEVIEWWIDGET_H
 
 #include <KisReferenceImage.h>
+#include <QGestureEvent>
 #include <QGraphicsView>
 
 class ReferenceViewWidget : public QGraphicsView {
@@ -10,6 +11,9 @@ public:
     ReferenceViewWidget(QWidget *parent);
 
     void setReferenceImage(KisReferenceImage *image);
+
+    qreal getScale() const;
+    qreal getAngle() const;
 
     void resetView();
     void clearView();
@@ -21,6 +25,12 @@ public:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
+    bool event(QEvent *event) override;
+    void gestureEvent(QGestureEvent *event);
+
+    const qreal MAX_SCALE = 5;
+    const qreal MIN_SCALE = 0.1;
 Q_SIGNALS:
     void scaleChanged(qreal value);
     void angleChanged(qreal angle);
@@ -28,14 +38,16 @@ Q_SIGNALS:
 
 private:
     QScopedPointer<QGraphicsScene> m_scene {nullptr};
+
     QGraphicsItem *m_item = nullptr;
     QGraphicsRectItem *m_rectItem = nullptr;
-    qreal m_baseScale = 0; // The QGraphicsView scale that the item fits
+
     bool m_sampleMode = false;
     KisReferenceImage *m_image = nullptr;
 
     // Store current angle because it's hard to calculate from QTransform matrix
-    qreal currentAngle = 0;
+    qreal m_currentAngle = 0;
+
     const QSizeF SAMPLER_PREVIEW_SIZE = QSizeF(50,50);
 };
 
