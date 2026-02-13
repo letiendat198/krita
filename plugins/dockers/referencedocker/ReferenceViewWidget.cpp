@@ -10,9 +10,10 @@ ReferenceViewWidget::ReferenceViewWidget(QWidget *parent)
     , m_scene(new QGraphicsScene())
 {
     this->setScene(m_scene.data());
-    this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // this->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     this->setRenderHint(QPainter::RenderHint::SmoothPixmapTransform, true);
+    this->setDragMode(QGraphicsView::DragMode::ScrollHandDrag);
 
     grabGesture(Qt::GestureType::PinchGesture);
 }
@@ -20,12 +21,13 @@ ReferenceViewWidget::ReferenceViewWidget(QWidget *parent)
 void ReferenceViewWidget::setReferenceImage(KisReferenceImage *image) {
     if (!image) return;
 
+    // Hold the image because we need it to do color sampling
     m_image = image;
     m_scene->clear();
 
     QPixmap pixmap = QPixmap::fromImage(image->getImage());
     m_item = m_scene->addPixmap(pixmap);
-    m_item->setFlag(QGraphicsItem::ItemIsMovable, true);
+    // m_item->setFlag(QGraphicsItem::ItemIsMovable, true);
     m_item->setCursor(KisCursor::openHandCursor());
 
     resetView();
@@ -33,6 +35,12 @@ void ReferenceViewWidget::setReferenceImage(KisReferenceImage *image) {
 
 void ReferenceViewWidget::resetView() {
     if (m_item) {
+        // Items maybe different in size, potentially smaller than the previous item
+        // Smaller item inside bigger scene rect may not center correctly
+        // So we reset scene rect to fit new item
+        m_scene->setSceneRect(m_item->boundingRect());
+        this->setSceneRect(m_scene->sceneRect());
+
         m_item->setPos(0, 0);
         setAngle(0);
 
@@ -59,7 +67,8 @@ qreal ReferenceViewWidget::getAngle() const {
 }
 
 void ReferenceViewWidget::setScale(qreal value) {
-    if (value < MIN_SCALE || value > MAX_SCALE) return;
+    if (value < MIN_SCALE) value = MIN_SCALE;
+    if (value > MAX_SCALE) value = MAX_SCALE;
 
     qreal delta = value / getScale();
 
@@ -69,6 +78,7 @@ void ReferenceViewWidget::setScale(qreal value) {
 }
 
 void ReferenceViewWidget::setAngle(qreal angle) {
+    if (qFuzzyCompare(angle, m_currentAngle)) return;
     qreal delta = angle - m_currentAngle;
 
     this->rotate(delta);
@@ -85,6 +95,10 @@ void ReferenceViewWidget::setColorSampleMode(bool value) {
     else m_item->setCursor(KisCursor::openHandCursor());
 }
 
+void ReferenceViewWidget::flipHorizontal() {
+    this->scale(-1, 1);
+}
+
 bool ReferenceViewWidget::event(QEvent *event) {
     if (event->type() == QEvent::Gesture) {
         gestureEvent(static_cast<QGestureEvent*>(event));
@@ -99,11 +113,10 @@ void ReferenceViewWidget::gestureEvent(QGestureEvent *event) {
 
         QPinchGesture::ChangeFlags flags = pinchGesture->changeFlags();
 
-        qreal scaleDiscountFactor = 0.5; // Discount Qt's scale factor to avoid sudden change
         if (flags & QPinchGesture::RotationAngleChanged) {
             qreal angleDelta = pinchGesture->rotationAngle() - pinchGesture->lastRotationAngle();
             dbgUI << "Rotation angle: " << angleDelta;
-            if (abs(pinchGesture->rotationAngle()) >= 1)
+            if (abs(pinchGesture->rotationAngle()) >= 2)
                 setAngle(angleDelta + m_currentAngle);
         }
         if (flags & QPinchGesture::ScaleFactorChanged) {
@@ -112,25 +125,27 @@ void ReferenceViewWidget::gestureEvent(QGestureEvent *event) {
             qreal totalScaleFactor = pinchGesture->totalScaleFactor();
             dbgUI << "Total scale factor since gesture start: " << totalScaleFactor;
 
-            if (getScale() < 1 && scaleFactor < 1) scaleDiscountFactor /= 10;
-
-            if (abs(totalScaleFactor) >= 0.05) // Dampening
-                setScale((scaleFactor - 1) * scaleDiscountFactor + getScale());
+            // Try to balance the scaling gesture
+            // Zooming in super close should be faster
+            // While zooming out to small should be slower
+            // TODO: Check if rendering full item or just a portion to decide
+            qreal balanceFactor = 0.3;
+            if (getScale() > 1)  balanceFactor = 2;
+            setScale((scaleFactor - 1) * balanceFactor + getScale());
         }
     }
 }
 
-// TODO: Currently ignore wheel resolution, each scroll add/minus 0.1x to scale
+// TODO: Currently ignore wheel resolution, each scroll event add/minus 0.1x to scale
 void ReferenceViewWidget::wheelEvent(QWheelEvent *event) {
     int direction = event->delta() / (abs(event->delta()));
-    qreal targetScale = getScale() + 0.1 * direction;
+    qreal targetScale = getScale() + 0.2 * direction;
 
     setScale(targetScale);
 
     event->accept();
 }
 
-// TODO: Fix color sampling off by some pixels!!!
 void ReferenceViewWidget::mousePressEvent(QMouseEvent *event) {
     if (!m_sampleMode || !m_item || !m_image) {
         QGraphicsView::mousePressEvent(event);

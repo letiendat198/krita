@@ -19,23 +19,18 @@ public:
     ReferenceDockerDock();
     QString observerName() override { return "ReferenceDockerDock"; }
     void setViewManager(KisViewManager *viewManager) override;
-    void setCanvas(KoCanvasBase *canvas) override;
+    void setCanvas(KoCanvasBase *canvas) override {}
     void unsetCanvas() override {}
 
-    void hideControll();
-    void showControll();
-#if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
-    void enterEvent(QEnterEvent *event) override;
-#else
-    void enterEvent(QEvent *event) override;
-#endif
-    void leaveEvent(QEvent *event) override;
-public Q_SLOTS:
-    void referenceImageChanged();
-    void slotZoomSliderChanged(int value);
+    void toggleControl(bool show);
+
     void changeCurrentImage(int index);
+public Q_SLOTS:
+    void slotViewChanged(); // View here refer to Krita's View, not QGraphicsView like everywhere else
+    void referenceImageChanged();
+
+    void slotZoomSliderChanged(int value);
     void slotViewScaleChanged(qreal value);
-    void slotViewChanged();
     void slotColorSampled(const QColor &color);
 private:
     QPointer<KisViewManager> m_vm;

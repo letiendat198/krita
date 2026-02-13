@@ -21,6 +21,7 @@ public:
     void setScale(qreal value);
     void setAngle(qreal angle);
     void setColorSampleMode(bool value);
+    void flipHorizontal();
 
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -30,7 +31,7 @@ public:
     void gestureEvent(QGestureEvent *event);
 
     const qreal MAX_SCALE = 5;
-    const qreal MIN_SCALE = 0.1;
+    const qreal MIN_SCALE = 0.01;
 Q_SIGNALS:
     void scaleChanged(qreal value);
     void angleChanged(qreal angle);
