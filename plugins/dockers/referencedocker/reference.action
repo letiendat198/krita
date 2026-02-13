@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ActionCollection version="2" name="Reference">
+    <Actions category="Reference">
+        <text>Reference</text>
+        <Action name="reference_docker_toggle">
+          <iconText>Toggle reference docker</iconText>
+          <text>Toggle reference docker</text>
+          <toolTip>Toggle reference docker</toolTip>
+          <shortcut/>
+          <icon>krita_tool_reference_images</icon>
+          <whatsThis/>
+          <statusTip/>
+          <isCheckable>true</isCheckable>
+        </Action>
+    </Actions>
+</ActionCollection>
