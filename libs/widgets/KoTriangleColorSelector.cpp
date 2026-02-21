@@ -128,7 +128,7 @@ void KoTriangleColorSelector::paintEvent( QPaintEvent * event )
     // Draw the triangle
     p.save();
 
-    p.rotate( hue() + 150 );
+    // p.rotate( hue() + 150 );
 
 
     p.drawPixmap( -pos , d->trianglePixmap );
@@ -147,7 +147,7 @@ void KoTriangleColorSelector::paintEvent( QPaintEvent * event )
         QColor currentColor = d->displayRenderer->toQColor(getCurrentColor());
 
         p.setBrush(currentColor);
-        p.rotate( hue() + 150 );
+        // p.rotate( hue() + 150 );
         p.drawEllipse( QRectF( -d->triangleHandleSize*0.5 + vs_selector_xpos_,
                                -d->triangleHandleSize*0.5 - (d->centerColorSelector - d->triangleTop) + vs_selector_ypos_ * d->triangleHeight,
                                 d->triangleHandleSize , d->triangleHandleSize ));
@@ -422,7 +422,7 @@ void KoTriangleColorSelector::selectColorAt(int _x, int _y, bool checkInWheel)
     }
     else {
     // Compute the s and v value, if they are in range, use them
-        qreal rotation = -(hue() + 150) * M_PI / 180;
+        qreal rotation = -(0) * M_PI / 180;
         qreal cr = cos(rotation);
         qreal sr = sin(rotation);
         qreal x1 = x * cr - y * sr; // <- now x1 gives the saturation
