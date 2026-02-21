@@ -36,7 +36,7 @@ private:
     QPointer<KisViewManager> m_vm;
     QPointer<KisDocument> m_document;
     QScopedPointer<Ui_WdgReferenceDocker> m_ui {nullptr};
-    int m_index = 0;
+    int m_index = -1;
 };
 
 #endif // REFERENCEDOCKERDOCK_H
