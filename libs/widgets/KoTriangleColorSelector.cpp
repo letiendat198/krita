@@ -179,10 +179,10 @@ void KoTriangleColorSelector::setRotation(int angle)
     setFollowHue(false);
 }
 
-// TODO: Reset the rotation or change the rotation to the current hue if set/unset
 void KoTriangleColorSelector::setFollowHue(bool follow)
 {
     d->followHue = follow;
+    d->updateTimer.start();
 }
 
 // make sure to always use get/set functions when managing HSV properties (don't call directly like d->hue)
