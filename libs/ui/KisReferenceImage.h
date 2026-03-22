@@ -74,6 +74,7 @@ public:
 
     void paint(QPainter &gc) const override;
 
+    QPoint documentToPixel(const QPointF &docPoint);
     QColor getPixel(QPointF position);
 
     void saveXml(QDomDocument &document, QDomElement &parentElement, int id);
@@ -83,6 +84,7 @@ public:
     bool loadImage(KoStore *store);
 
     QImage getImage();
+    QImage getCachedImage();
 
 private:
     struct Private;
