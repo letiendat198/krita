@@ -82,12 +82,14 @@ struct KisReferenceImage::Private : public QSharedData
         // loaded into a qimage cannot be saved to png unless we explicitly
         // convert the colorspace of the QImage
         image.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
+        // It should be ok to covert to ARGB as it's saved as PNG anyways?
+        image.convertTo(QImage::Format_ARGB32);
 
         return (!image.isNull());
     }
 
     bool loadFromQImage(const QImage &img) {
-        image = img;
+        image = img.convertToFormat(QImage::Format_ARGB32);
         return !image.isNull();
     }
 
@@ -302,15 +304,22 @@ void KisReferenceImage::setFilename(const QString &filename)
     d->externalFilename = filename;
 }
 
+QPoint KisReferenceImage::documentToPixel(const QPointF &docPoint)
+{
+    QSizeF shapeSize = size();
+    QTransform scale = QTransform::fromScale(d->image.width() / shapeSize.width(), d->image.height() / shapeSize.height());
+
+    QTransform transform = absoluteTransformation().inverted() * scale;
+    QPointF localPosition = docPoint * transform;
+
+    return localPosition.toPoint();
+}
+
 QColor KisReferenceImage::getPixel(QPointF position)
 {
     if (transparency() == 1.0) return Qt::transparent;
 
-    const QSizeF shapeSize = size();
-    const QTransform scale = QTransform::fromScale(d->image.width() / shapeSize.width(), d->image.height() / shapeSize.height());
-
-    const QTransform transform = absoluteTransformation().inverted() * scale;
-    const QPointF localPosition = position * transform;
+    const QPointF localPosition = documentToPixel(position);
 
     if (d->cachedImage.isNull()) {
         d->updateCache();
@@ -418,6 +427,13 @@ bool KisReferenceImage::loadImage(KoStore *store)
 QImage KisReferenceImage::getImage()
 {
     return d->image;
+}
+
+QImage KisReferenceImage::getCachedImage()
+{
+    if (d->cachedImage.isNull()) d->updateCache();
+
+    return d->cachedImage;
 }
 
 KoShape *KisReferenceImage::cloneShape() const

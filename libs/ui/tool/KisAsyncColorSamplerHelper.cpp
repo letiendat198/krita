@@ -16,6 +16,7 @@
 
 #include "KoCanvasResourcesIds.h"
 #include "KoCanvasResourceProvider.h"
+#include "KoShapeManager.h"
 #include "KoViewConverter.h"
 #include "KoIcon.h"
 #include "kis_cursor.h"
@@ -67,7 +68,9 @@ struct KisAsyncColorSamplerHelper::Private
     qreal circlePreviewThickness {0.12};
     bool circlePreviewOutlineEnabled {true};
     bool circlePreviewExtraCircles {true};
+    qreal circleZoomPreviewScale {2};
     QRectF previewDocRect;
+    QPainterPath cacheCircleInnerClip;
 
     QColor currentColor;
     QColor baseColor;
@@ -213,6 +216,7 @@ void KisAsyncColorSamplerHelper::activate(bool sampleCurrentLayer, bool pickFgCo
     m_d->circlePreviewThickness = cfg.colorSamplerPreviewCircleThickness()/100.0; // saved in percentages
     m_d->circlePreviewOutlineEnabled = cfg.colorSamplerPreviewCircleOutlineEnabled();
     m_d->circlePreviewExtraCircles = cfg.colorSamplerPreviewCircleExtraCirclesEnabled();
+    m_d->circleZoomPreviewScale = cfg.colorSamplerZoomPreviewScale()/100.0; // saved in percentages
 
     m_d->activationDelayTimer.start();
 }
@@ -431,8 +435,6 @@ void KisAsyncColorSamplerHelper::paintCircle(QPainter &gc,
         return;
     }
 
-
-
     gc.save();
 
     qreal dpr = gc.device()->devicePixelRatioF();
@@ -449,12 +451,23 @@ void KisAsyncColorSamplerHelper::paintCircle(QPainter &gc,
         canvasRotationAngle = -canvasRotationAngle;
     }
 
+    QPainter cachePainter(&m_d->cache);
+    cachePainter.setRenderHint(QPainter::Antialiasing);
+
+    QRectF cacheRect = m_d->cache.rect();
+
+    // The color sampler preview is an outline and those rotate along
+    // with the canvas. That's undesirable for the sampler preview
+    // though, so we calculate the transformation to counter the rotation here
+    QPointF cacheCenter = cacheRect.center();
+    QTransform tf;
+    tf.translate(cacheCenter.x(), cacheCenter.y());
+    tf.rotate(-canvasRotationAngle);
+    tf.translate(-cacheCenter.x(), -cacheCenter.y());
+
     bool needsDualColor = currentColor != baseColor;
     if (needsNewCache || (needsDualColor && !qFuzzyCompare(m_d->cacheRotation, canvasRotationAngle))) {
         m_d->cacheRotation = canvasRotationAngle;
-
-        QPainter cachePainter(&m_d->cache);
-        cachePainter.setRenderHint(QPainter::Antialiasing);
 
         QColor backgroundColor = colorWithAlpha(qApp->palette().color(QPalette::Base), OPACITY_OPAQUE_U8 / 2 + 1);
         qreal penWidth = m_d->circlePreviewDiameter > 100 ? (2.0 * dpr) : (1.0 * dpr);
@@ -465,22 +478,12 @@ void KisAsyncColorSamplerHelper::paintCircle(QPainter &gc,
             cachePainter.setPen(Qt::NoPen);
         }
 
-        QRectF cacheRect = m_d->cache.rect();
         QRectF outerRect = cacheRect.marginsRemoved(QMarginsF(penWidth, penWidth, penWidth, penWidth));
-
-        QTransform tf;
-
-        QPointF cacheCenter = cacheRect.center();
-        tf.translate(cacheCenter.x(), cacheCenter.y());
-        tf.rotate(-canvasRotationAngle);
-        tf.translate(-cacheCenter.x(), -cacheCenter.y());
-
 
         if (needsDualColor) {
             // The color sampler preview is an outline and those rotate along
             // with the canvas. That's undesirable for the sampler preview
             // though, so we un-rotate its contents here accordingly.
-
 
             QPainterPath clipPath;
             clipPath.addPolygon(tf.map(QPolygonF(QRectF(0, 0, cacheRect.width(), cacheRect.height() / 2.0 + 1.0))));
@@ -514,7 +517,6 @@ void KisAsyncColorSamplerHelper::paintCircle(QPainter &gc,
         QPainterPath innerPath;
         innerPath.addPath(innerEllipse);
 
-
         if (m_d->circlePreviewThickness < 0.5 && m_d->circlePreviewExtraCircles) {
             qreal extraMargin = 0.1*m_d->circlePreviewThickness*innerRect.width(); // looks better
             QPointF leftCenter = QPointF(innerRect.left() - extraMargin, innerRect.top() + innerRect.height()/2.0);
@@ -527,18 +529,111 @@ void KisAsyncColorSamplerHelper::paintCircle(QPainter &gc,
             innerPath = innerPath.intersected(innerEllipse);
         }
 
-        cachePainter.setPen(Qt::NoPen);
-        cachePainter.setCompositionMode(QPainter::CompositionMode_Clear);
-        cachePainter.drawPath(tf.map(innerPath));
+        m_d->cacheCircleInnerClip = innerPath;
 
+        // Draw inner circle outline if enabled
         if (m_d->circlePreviewOutlineEnabled) {
             cachePainter.setBrush(Qt::transparent);
             cachePainter.setPen(pen);
             cachePainter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-            cachePainter.drawPath(tf.map(innerPath));
+            cachePainter.drawPath(tf.map(m_d->cacheCircleInnerClip));
         }
     }
+
+    // Clear the center if no zoom
+    // Or fill with an opaque color to hide normal view when zooming at edge of canvas
+    cachePainter.setPen(Qt::NoPen);
+    // If the cached block don't run, no brush is set. So set it
+    cachePainter.setBrush(qApp->palette().color(QPalette::ColorRole::Base));
+    if (m_d->circleZoomPreviewScale > 1){
+        cachePainter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    }
+    else {
+        cachePainter.setCompositionMode(QPainter::CompositionMode_Clear);
+    }
+    cachePainter.drawPath(tf.map(m_d->cacheCircleInnerClip));
+
+    // Draw zoom preview
+    if (m_d->circleZoomPreviewScale > 1) {
+        QRectF sampleDocRectF = m_d->previewDocRect;
+        sampleDocRectF.setSize(sampleDocRectF.size() / m_d->circleZoomPreviewScale);
+        sampleDocRectF.moveCenter(m_d->previewDocRect.center());
+
+        paintCircleCanvasPreview(cachePainter, cacheRect, sampleDocRectF, tf.map(m_d->cacheCircleInnerClip));
+
+        paintCircleReferenceImagePreview(cachePainter, cacheRect, sampleDocRectF, tf.map(m_d->cacheCircleInnerClip));
+    }
+
     gc.drawPixmap(viewRectF.toRect(), m_d->cache);
+
+    gc.restore();
+}
+
+void KisAsyncColorSamplerHelper::paintCircleCanvasPreview(QPainter &gc, const QRectF &viewRectF, const QRectF &sampleDocRectF, const QPainterPath &clip) {
+    gc.save();
+
+    QRectF sampleCanvasRectF = m_d->canvas->image()->documentToPixel(sampleDocRectF);
+
+    // Copy a piece of canvas image with size = (previewDocRect size) / (zoom preview scale)
+    QImage canvasPreview = m_d->canvas->image()->convertToQImage(sampleCanvasRectF.toRect(), nullptr);
+    gc.setCompositionMode(QPainter::CompositionMode_SourceOver);
+
+    gc.setClipPath(clip);
+
+    // QtDoc: The image is scaled to fit the rectangle, if both the image and rectangle size disagree.
+    // Since the piece of canvas is (zoomPreviewScale) times smaller than cacheRect
+    // drawImage will scale it up that many times, thus achieving the zoom effect
+    gc.drawImage(viewRectF, canvasPreview);
+
+    gc.restore();
+}
+
+// Won't show opacity because the color sampled doesn't respect opacity either
+void KisAsyncColorSamplerHelper::paintCircleReferenceImagePreview(QPainter &gc, const QRectF &viewRectF, const QRectF &sampleDocRectF, const QPainterPath &clip) {
+    KisDocument *doc = m_d->canvas->viewManager()->document();
+    if (!doc) return;
+    KisReferenceImagesLayerSP refLayer = doc->referenceImagesLayer();
+    if (!refLayer) return;
+
+    gc.save();
+
+    gc.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    gc.setClipPath(clip);
+
+    // TODO: Perhaps use KoShapeManager->shapeAt(QRect)?
+    QVector<KisReferenceImage*> refList = refLayer->referenceImages();
+    // Sort by zIndex to show correct order
+    std::sort(refList.begin(), refList.end(), [](KisReferenceImage *a, KisReferenceImage *b){
+        return a->zIndex() < b->zIndex();
+    });
+    Q_FOREACH(KisReferenceImage *refImage, refList) {
+        // Check if sampleRect intersect with reference image
+        QPolygonF outline = refImage->absoluteTransformation().map(refImage->outlineRect());
+        if (!outline.intersects(QPolygonF(sampleDocRectF))) continue;
+
+        QImage image = refImage->getCachedImage();
+        // image.convertTo(QImage::Format_ARGB32); Do this in KisReferenceImage to avoid having to copy? and convert
+
+        QPointF sampleRefPointF = refImage->documentToPixel(sampleDocRectF.center());
+        QRectF shapeRectF = refImage->documentToShape(sampleDocRectF);
+        qreal xScale = refImage->boundingRect().width() / image.width();
+        qreal yScale = refImage->boundingRect().height() / image.height();
+
+        QRectF sampleRefRectF = QRectF(sampleRefPointF, QSizeF(shapeRectF.width() / xScale, shapeRectF.height() / yScale));
+        sampleRefRectF.moveCenter(sampleRefPointF);
+
+        // Rotate the painter, draw, rotate back is seemingly easier than
+        // trying to rotate the image and the shenanighens that follow
+        gc.translate(viewRectF.center());
+        gc.rotate(refImage->rotation());
+        gc.translate(-viewRectF.center());
+
+        gc.drawImage(viewRectF, image.copy(sampleRefRectF.toRect()));
+
+        gc.translate(viewRectF.center());
+        gc.rotate(-refImage->rotation());
+        gc.translate(-viewRectF.center());
+    }
 
     gc.restore();
 }
